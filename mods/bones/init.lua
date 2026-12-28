@@ -181,8 +181,8 @@ local function may_replace(pos, player)
 		return false
 	end
 
-	-- allow replacing liquids
-	if node_definition.liquidtype ~= "none" then
+	-- allow replacing flowing liquids
+	if node_definition.liquidtype == "flowing" then
 		return true
 	end
 
