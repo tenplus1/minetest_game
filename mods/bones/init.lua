@@ -181,11 +181,6 @@ local function may_replace(pos, player)
 		return false
 	end
 
-	-- allow replacing flowing liquids
-	if node_definition.liquidtype == "flowing" then
-		return true
-	end
-
 	-- don't replace filled chests and other nodes that don't allow it
 	local can_dig_func = node_definition.can_dig
 	if can_dig_func and not can_dig_func(pos, player) then
