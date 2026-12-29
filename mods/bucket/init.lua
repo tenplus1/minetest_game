@@ -2,14 +2,14 @@
 -- See README.txt for licensing and other information.
 
 -- Load support for MT game translation.
-local S = core.get_translator("bucket")
+local S = minetest.get_translator("bucket")
 
 
-core.register_alias("bucket", "bucket:bucket_empty")
-core.register_alias("bucket_water", "bucket:bucket_water")
-core.register_alias("bucket_lava", "bucket:bucket_lava")
+minetest.register_alias("bucket", "bucket:bucket_empty")
+minetest.register_alias("bucket_water", "bucket:bucket_water")
+minetest.register_alias("bucket_lava", "bucket:bucket_lava")
 
-core.register_craft({
+minetest.register_craft({
 	output = "bucket:bucket_empty",
 	recipe = {
 		{"default:steel_ingot", "", "default:steel_ingot"},
@@ -20,20 +20,20 @@ core.register_craft({
 bucket = {liquids = {}}
 
 local function check_protection(pos, name, text)
-	if core.is_protected(pos, name) then
-		core.log("action", (name ~= "" and name or "A mod")
+	if minetest.is_protected(pos, name) then
+		minetest.log("action", (name ~= "" and name or "A mod")
 			.. " tried to " .. text
 			.. " at protected position "
-			.. core.pos_to_string(pos)
+			.. minetest.pos_to_string(pos)
 			.. " with a bucket")
-		core.record_protection_violation(pos, name)
+		minetest.record_protection_violation(pos, name)
 		return true
 	end
 end
 
 local function log_action(pos, name, action)
-	core.log("action", (name ~= "" and name or "A mod")
-		.. " " .. action .. " at " .. core.pos_to_string(pos) .. " with a bucket")
+	minetest.log("action", (name ~= "" and name or "A mod")
+		.. " " .. action .. " at " .. minetest.pos_to_string(pos) .. " with a bucket")
 end
 
 -- Register a new liquid
@@ -63,7 +63,7 @@ function bucket.register_liquid(source, flowing, itemname, inventory_image, name
 		return
 	end
 
-	core.register_craftitem(itemname_raw, {
+	minetest.register_craftitem(itemname_raw, {
 		description = name,
 		inventory_image = inventory_image,
 		stack_max = 1,
@@ -76,8 +76,8 @@ function bucket.register_liquid(source, flowing, itemname, inventory_image, name
 				return
 			end
 
-			local node = core.get_node_or_nil(pointed_thing.under)
-			local ndef = node and core.registered_nodes[node.name]
+			local node = minetest.get_node_or_nil(pointed_thing.under)
+			local ndef = node and minetest.registered_nodes[node.name]
 
 			-- Call on_rightclick if the pointed node defines it
 			if ndef and ndef.on_rightclick and
@@ -95,8 +95,8 @@ function bucket.register_liquid(source, flowing, itemname, inventory_image, name
 			if not ndef or not ndef.buildable_to then
 				-- if node above can be replaced, place the liquid above
 				lpos = pointed_thing.above
-				node = core.get_node_or_nil(lpos)
-				local above_ndef = node and core.registered_nodes[node.name]
+				node = minetest.get_node_or_nil(lpos)
+				local above_ndef = node and minetest.registered_nodes[node.name]
 
 				if not above_ndef or not above_ndef.buildable_to then
 					-- do not remove the bucket with the liquid
@@ -109,14 +109,14 @@ function bucket.register_liquid(source, flowing, itemname, inventory_image, name
 				return
 			end
 
-			core.set_node(lpos, {name = source})
+			minetest.set_node(lpos, {name = source})
 			log_action(lpos, pname, "placed " .. source)
 			return ItemStack("bucket:bucket_empty")
 		end
 	})
 end
 
-core.register_craftitem("bucket:bucket_empty", {
+minetest.register_craftitem("bucket:bucket_empty", {
 	description = S("Empty Bucket"),
 	inventory_image = "bucket.png",
 	groups = {tool = 1},
@@ -132,13 +132,13 @@ core.register_craftitem("bucket:bucket_empty", {
 		end
 		-- Check if pointing to a liquid source
 		local pos = pointed_thing.under
-		local node = core.get_node(pos)
+		local node = minetest.get_node(pos)
 		local liquiddef = bucket.liquids[node.name]
 
 		if not liquiddef or not liquiddef.itemname
 				or node.name ~= liquiddef.source then
 			-- non-liquid nodes will have their on_punch triggered
-			local node_def = core.registered_nodes[node.name]
+			local node_def = minetest.registered_nodes[node.name]
 			if node_def then
 				node_def.on_punch(pos, node, user, pointed_thing)
 			end
@@ -164,7 +164,7 @@ core.register_craftitem("bucket:bucket_empty", {
 			else
 				local upos = user:get_pos()
 				upos.y = math.floor(upos.y + 0.5)
-				core.add_item(upos, liquiddef.itemname)
+				minetest.add_item(upos, liquiddef.itemname)
 			end
 
 			-- set to return empty buckets minus 1
@@ -172,10 +172,10 @@ core.register_craftitem("bucket:bucket_empty", {
 		end
 
 		-- force_renew requires a source neighbour
-		if liquiddef.force_renew and core.find_node_near(pos, 1, liquiddef.source) then
+		if liquiddef.force_renew and minetest.find_node_near(pos, 1, liquiddef.source) then
 			log_action(pos, pname, "picked up " .. liquiddef.source .. " (force renewed)")
 		else
-			core.remove_node(pos)
+			minetest.remove_node(pos)
 			log_action(pos, pname, "picked up " .. liquiddef.source)
 		end
 
@@ -217,7 +217,7 @@ bucket.register_liquid(
 	{tool = 1}
 )
 
-core.register_craft({
+minetest.register_craft({
 	type = "fuel",
 	recipe = "bucket:bucket_lava",
 	burntime = 60,
@@ -225,7 +225,7 @@ core.register_craft({
 })
 
 -- Register buckets as dungeon loot
-if core.global_exists("dungeon_loot") then
+if minetest.global_exists("dungeon_loot") then
 	dungeon_loot.register({
 		{name = "bucket:bucket_empty", chance = 0.55},
 		-- water in deserts/ice or above ground, lava otherwise
