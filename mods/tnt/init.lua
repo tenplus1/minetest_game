@@ -2,24 +2,24 @@
 
 tnt = {}
 
-local S = core.get_translator("tnt")
+local S = minetest.get_translator("tnt")
 
 
 -- Default to enabled in singleplayer
-local enable_tnt = core.settings:get("enable_tnt") or "auto"
+local enable_tnt = minetest.settings:get("enable_tnt") or "auto"
 if enable_tnt == "auto" then
-	enable_tnt = core.is_singleplayer()
+	enable_tnt = minetest.is_singleplayer()
 else
-	enable_tnt = core.is_yes(enable_tnt)
+	enable_tnt = minetest.is_yes(enable_tnt)
 end
 
-local tnt_radius = tonumber(core.settings:get("tnt_radius") or 3)
+local tnt_radius = tonumber(minetest.settings:get("tnt_radius") or 3)
 
 -- Fill a table with data for all content IDs, after all nodes are registered
 local cid_data = {}
-core.register_on_mods_loaded(function()
-	for name, def in pairs(core.registered_nodes) do
-		cid_data[core.get_content_id(name)] = {
+minetest.register_on_mods_loaded(function()
+	for name, def in pairs(minetest.registered_nodes) do
+		cid_data[minetest.get_content_id(name)] = {
 			name = name,
 			drops = def.drops,
 			flammable = def.groups and (def.groups.flammable or 0) ~= 0,
@@ -30,7 +30,7 @@ end)
 
 local function particle_texture(name)
 	local ret = {name = name}
-	if core.features.particle_blend_clip then
+	if minetest.features.particle_blend_clip then
 		ret.blend = "clip"
 	end
 	return ret
@@ -45,7 +45,7 @@ local function eject_drops(drops, pos, radius)
 					item:get_stack_max()))
 			local dropitem = ItemStack(item)
 			dropitem:set_count(take)
-			local obj = core.add_item(pos, dropitem)
+			local obj = minetest.add_item(pos, dropitem)
 			if obj then
 				obj:get_luaentity().collect = true
 				obj:set_acceleration({x = 0, y = -10, z = 0})
@@ -81,7 +81,7 @@ local basic_flame_on_construct -- cached value
 local function destroy(drops, npos, cid, c_air, c_fire,
 		on_blast_queue, on_construct_queue,
 		ignore_protection, ignore_on_blast, owner)
-	if not ignore_protection and core.is_protected(npos, owner) then
+	if not ignore_protection and minetest.is_protected(npos, owner) then
 		return cid
 	end
 
@@ -102,7 +102,7 @@ local function destroy(drops, npos, cid, c_air, c_fire,
 		}
 		return c_fire
 	else
-		local node_drops = core.get_node_drops(def.name, "")
+		local node_drops = minetest.get_node_drops(def.name, "")
 		for _, item in pairs(node_drops) do
 			add_drop(drops, item)
 		end
@@ -144,7 +144,7 @@ local function calc_velocity(pos1, pos2, old_vel, power)
 end
 
 local function entity_physics(pos, radius, drops)
-	local objs = core.get_objects_inside_radius(pos, radius)
+	local objs = minetest.get_objects_inside_radius(pos, radius)
 	for _, obj in pairs(objs) do
 		local obj_pos = obj:get_pos()
 		if obj_pos then
@@ -165,7 +165,7 @@ local function entity_physics(pos, radius, drops)
 				local do_damage = true
 				local do_knockback = true
 				local entity_drops = {}
-				local objdef = core.registered_entities[luaobj.name]
+				local objdef = minetest.registered_entities[luaobj.name]
 
 				if objdef and objdef.on_blast then
 					do_damage, do_knockback, entity_drops = objdef.on_blast(luaobj, damage)
@@ -194,7 +194,7 @@ local function entity_physics(pos, radius, drops)
 end
 
 local function add_effects(pos, radius, drops)
-	core.add_particle({
+	minetest.add_particle({
 		pos = pos,
 		velocity = vector.new(),
 		acceleration = vector.new(),
@@ -205,7 +205,7 @@ local function add_effects(pos, radius, drops)
 		texture = particle_texture("tnt_boom.png"),
 		glow = 15,
 	})
-	core.add_particlespawner({
+	minetest.add_particlespawner({
 		amount = 64,
 		time = 0.5,
 		minpos = vector.subtract(pos, radius / 2),
@@ -230,7 +230,7 @@ local function add_effects(pos, radius, drops)
 		local count = stack:get_count()
 		if count > most then
 			most = count
-			local def = core.registered_nodes[name]
+			local def = minetest.registered_nodes[name]
 			if def then
 				node = {name = name}
 				if def.tiles and type(def.tiles[1]) == "string" then
@@ -240,7 +240,7 @@ local function add_effects(pos, radius, drops)
 		end
 	end
 
-	core.add_particlespawner({
+	minetest.add_particlespawner({
 		amount = 64,
 		time = 0.1,
 		minpos = vector.subtract(pos, radius / 2),
@@ -261,16 +261,16 @@ local function add_effects(pos, radius, drops)
 end
 
 function tnt.burn(pos, nodename)
-	local name = nodename or core.get_node(pos).name
-	local def = core.registered_nodes[name]
+	local name = nodename or minetest.get_node(pos).name
+	local def = minetest.registered_nodes[name]
 	if not def then
 		return
 	elseif def.on_ignite then
 		def.on_ignite(pos)
-	elseif core.get_item_group(name, "tnt") > 0 then
-		core.swap_node(pos, {name = name .. "_burning"})
-		core.sound_play("tnt_ignite", {pos = pos}, true)
-		core.get_node_timer(pos):start(1)
+	elseif minetest.get_item_group(name, "tnt") > 0 then
+		minetest.swap_node(pos, {name = name .. "_burning"})
+		minetest.sound_play("tnt_ignite", {pos = pos}, true)
+		minetest.get_node_timer(pos):start(1)
 	end
 end
 
@@ -283,10 +283,10 @@ local function tnt_explode(pos, radius, ignore_protection, ignore_on_blast, owne
 	local minp, maxp = vm1:read_from_map(p1, p2)
 	local a = VoxelArea:new({MinEdge = minp, MaxEdge = maxp})
 	local data = vm1:get_data()
-	local c_tnt_burning = core.get_content_id("tnt:tnt_burning")
-	local c_tnt = enable_tnt and core.get_content_id("tnt:tnt") or c_tnt_burning
-	local c_air = core.CONTENT_AIR
-	local c_ignore = core.CONTENT_IGNORE
+	local c_tnt_burning = minetest.get_content_id("tnt:tnt_burning")
+	local c_tnt = enable_tnt and minetest.get_content_id("tnt:tnt") or c_tnt_burning
+	local c_air = minetest.CONTENT_AIR
+	local c_ignore = minetest.CONTENT_IGNORE
 	-- Regardless of center node, always start with a boom
 	local count = 1
 
@@ -325,16 +325,16 @@ local function tnt_explode(pos, radius, ignore_protection, ignore_on_blast, owne
 	local drops = {}
 	local on_blast_queue = {}
 	local on_construct_queue = {}
-	basic_flame_on_construct = core.registered_nodes["fire:basic_flame"].on_construct
+	basic_flame_on_construct = minetest.registered_nodes["fire:basic_flame"].on_construct
 
 	-- Used to efficiently remove metadata of nodes that were destroyed.
 	-- Metadata is probably sparse, so this may save us some work.
 	local has_meta = {}
-	for _, p in ipairs(core.find_nodes_with_meta(p1, p2)) do
+	for _, p in ipairs(minetest.find_nodes_with_meta(p1, p2)) do
 		has_meta[a:indexp(p)] = true
 	end
 
-	local c_fire = core.get_content_id("fire:basic_flame")
+	local c_fire = minetest.get_content_id("fire:basic_flame")
 	for z = -radius, radius do
 	for y = -radius, radius do
 	local vi = a:index(pos.x + (-radius), pos.y + y, pos.z + z)
@@ -351,7 +351,7 @@ local function tnt_explode(pos, radius, ignore_protection, ignore_on_blast, owne
 				if new_cid ~= data[vi] then
 					data[vi] = new_cid
 					if has_meta[vi] then
-						core.get_meta(p):from_table(nil)
+						minetest.get_meta(p):from_table(nil)
 					end
 				end
 			end
@@ -376,7 +376,7 @@ local function tnt_explode(pos, radius, ignore_protection, ignore_on_blast, owne
 		local s = vector.add(pos, rad)
 		local r = vector.length(rad)
 		if r / radius < 1.4 then
-			core.check_single_for_falling(s)
+			minetest.check_single_for_falling(s)
 		end
 	end
 	end
@@ -397,8 +397,8 @@ local function tnt_explode(pos, radius, ignore_protection, ignore_on_blast, owne
 		queued_data.fn(queued_data.pos)
 	end
 
-	core.log("action", "TNT owned by " .. owner .. " detonated at " ..
-		core.pos_to_string(pos) .. " with radius " .. radius)
+	minetest.log("action", "TNT owned by " .. owner .. " detonated at " ..
+		minetest.pos_to_string(pos) .. " with radius " .. radius)
 
 	return drops, radius
 end
@@ -408,12 +408,12 @@ function tnt.boom(pos, def)
 	def.radius = def.radius or 1
 	def.damage_radius = def.damage_radius or def.radius * 2
 	def.sound = def.sound or "tnt_explode"
-	local meta = core.get_meta(pos)
+	local meta = minetest.get_meta(pos)
 	local owner = meta:get_string("owner")
 	if not def.explode_center and def.ignore_protection ~= true then
-		core.set_node(pos, {name = "tnt:boom"})
+		minetest.set_node(pos, {name = "tnt:boom"})
 	end
-	core.sound_play(def.sound, {pos = pos, gain = 2.5,
+	minetest.sound_play(def.sound, {pos = pos, gain = 2.5,
 			max_hear_distance = math.min(def.radius * 20, 128)}, true)
 	local drops, radius = tnt_explode(pos, def.radius, def.ignore_protection,
 			def.ignore_on_blast, owner)
@@ -424,11 +424,11 @@ function tnt.boom(pos, def)
 		eject_drops(drops, pos, radius)
 	end
 	add_effects(pos, radius, drops)
-	core.log("action", "A TNT explosion occurred at " .. core.pos_to_string(pos) ..
+	minetest.log("action", "A TNT explosion occurred at " .. minetest.pos_to_string(pos) ..
 		" with radius " .. radius)
 end
 
-core.register_node("tnt:boom", {
+minetest.register_node("tnt:boom", {
 	drawtype = "airlike",
 	inventory_image = "tnt_boom.png",
 	wield_image = "tnt_boom.png",
@@ -438,16 +438,16 @@ core.register_node("tnt:boom", {
 	groups = {dig_immediate = 3, not_in_creative_inventory = 1},
 	-- add a slight pause before removal to illuminate explosion
 	on_construct = function(pos)
-		core.get_node_timer(pos):start(0.4)
+		minetest.get_node_timer(pos):start(0.4)
 	end,
 	on_timer = function(pos, elapsed)
-		core.remove_node(pos)
+		minetest.remove_node(pos)
 	end,
 	-- unaffected by explosions
 	on_blast = function() end,
 })
 
-core.register_node("tnt:gunpowder", {
+minetest.register_node("tnt:gunpowder", {
 	description = S("Gun Powder"),
 	drawtype = "raillike",
 	paramtype = "light",
@@ -467,27 +467,27 @@ core.register_node("tnt:gunpowder", {
 		fixed = {-1/2, -1/2, -1/2, 1/2, -1/2+1/16, 1/2},
 	},
 	groups = {dig_immediate = 2, attached_node = 1, flammable = 5,
-		connect_to_raillike = core.raillike_group("gunpowder")},
+		connect_to_raillike = minetest.raillike_group("gunpowder")},
 	sounds = default.node_sound_leaves_defaults(),
 
 	on_punch = function(pos, node, puncher)
 		if puncher:get_wielded_item():get_name() == "default:torch" then
-			core.set_node(pos, {name = "tnt:gunpowder_burning"})
+			minetest.set_node(pos, {name = "tnt:gunpowder_burning"})
 			default.log_player_action(puncher, "ignites tnt:gunpowder at", pos)
 		end
 	end,
 	on_blast = function(pos, intensity)
-		core.set_node(pos, {name = "tnt:gunpowder_burning"})
+		minetest.set_node(pos, {name = "tnt:gunpowder_burning"})
 	end,
 	on_burn = function(pos)
-		core.set_node(pos, {name = "tnt:gunpowder_burning"})
+		minetest.set_node(pos, {name = "tnt:gunpowder_burning"})
 	end,
 	on_ignite = function(pos, igniter)
-		core.set_node(pos, {name = "tnt:gunpowder_burning"})
+		minetest.set_node(pos, {name = "tnt:gunpowder_burning"})
 	end,
 })
 
-core.register_node("tnt:gunpowder_burning", {
+minetest.register_node("tnt:gunpowder_burning", {
 	drawtype = "raillike",
 	paramtype = "light",
 	sunlight_propagates = true,
@@ -537,7 +537,7 @@ core.register_node("tnt:gunpowder_burning", {
 	groups = {
 		dig_immediate = 2,
 		attached_node = 1,
-		connect_to_raillike = core.raillike_group("gunpowder"),
+		connect_to_raillike = minetest.raillike_group("gunpowder"),
 		not_in_creative_inventory = 1
 	},
 	sounds = default.node_sound_leaves_defaults(),
@@ -555,30 +555,30 @@ core.register_node("tnt:gunpowder_burning", {
 			end
 		end
 		end
-		core.remove_node(pos)
+		minetest.remove_node(pos)
 	end,
 	-- unaffected by explosions
 	on_blast = function() end,
 	on_construct = function(pos)
-		core.sound_play("tnt_gunpowder_burning", {pos = pos}, true)
-		core.get_node_timer(pos):start(1)
+		minetest.sound_play("tnt_gunpowder_burning", {pos = pos}, true)
+		minetest.get_node_timer(pos):start(1)
 	end,
 })
 
-core.register_craft({
+minetest.register_craft({
 	output = "tnt:gunpowder 5",
 	type = "shapeless",
 	recipe = {"default:coal_lump", "default:gravel"}
 })
 
-core.register_craftitem("tnt:tnt_stick", {
+minetest.register_craftitem("tnt:tnt_stick", {
 	description = S("TNT Stick"),
 	inventory_image = "tnt_tnt_stick.png",
 	groups = {flammable = 5},
 })
 
 if enable_tnt then
-	core.register_craft({
+	minetest.register_craft({
 		output = "tnt:tnt_stick 2",
 		recipe = {
 			{"tnt:gunpowder", "", "tnt:gunpowder"},
@@ -587,7 +587,7 @@ if enable_tnt then
 		}
 	})
 
-	core.register_craft({
+	minetest.register_craft({
 		output = "tnt:tnt",
 		recipe = {
 			{"tnt:tnt_stick", "tnt:tnt_stick", "tnt:tnt_stick"},
@@ -596,7 +596,7 @@ if enable_tnt then
 		}
 	})
 
-	core.register_abm({
+	minetest.register_abm({
 		label = "TNT ignition",
 		nodenames = {"group:tnt", "tnt:gunpowder"},
 		neighbors = {"fire:basic_flame", "default:lava_source", "default:lava_flowing"},
@@ -624,7 +624,7 @@ function tnt.register_tnt(def)
 	if not def.damage_radius then def.damage_radius = def.radius * 2 end
 
 	if enable_tnt then
-		core.register_node(":" .. name, {
+		minetest.register_node(":" .. name, {
 			description = def.description,
 			tiles = {tnt_top, tnt_bottom, tnt_side},
 			is_ground_content = false,
@@ -632,19 +632,19 @@ function tnt.register_tnt(def)
 			sounds = default.node_sound_wood_defaults(),
 			after_place_node = function(pos, placer)
 				if placer and placer:is_player() then
-					local meta = core.get_meta(pos)
+					local meta = minetest.get_meta(pos)
 					meta:set_string("owner", placer:get_player_name())
 				end
 			end,
 			on_punch = function(pos, node, puncher)
 				if puncher:get_wielded_item():get_name() == "default:torch" then
-					core.swap_node(pos, {name = name .. "_burning"})
-					core.registered_nodes[name .. "_burning"].on_construct(pos)
+					minetest.swap_node(pos, {name = name .. "_burning"})
+					minetest.registered_nodes[name .. "_burning"].on_construct(pos)
 					default.log_player_action(puncher, "ignites", node.name, "at", pos)
 				end
 			end,
 			on_blast = function(pos, intensity)
-				core.after(0.1, function()
+				minetest.after(0.1, function()
 					tnt.boom(pos, def)
 				end)
 			end,
@@ -656,17 +656,17 @@ function tnt.register_tnt(def)
 				}
 			},
 			on_burn = function(pos)
-				core.swap_node(pos, {name = name .. "_burning"})
-				core.registered_nodes[name .. "_burning"].on_construct(pos)
+				minetest.swap_node(pos, {name = name .. "_burning"})
+				minetest.registered_nodes[name .. "_burning"].on_construct(pos)
 			end,
 			on_ignite = function(pos, igniter)
-				core.swap_node(pos, {name = name .. "_burning"})
-				core.registered_nodes[name .. "_burning"].on_construct(pos)
+				minetest.swap_node(pos, {name = name .. "_burning"})
+				minetest.registered_nodes[name .. "_burning"].on_construct(pos)
 			end,
 		})
 	end
 
-	core.register_node(":" .. name .. "_burning", {
+	minetest.register_node(":" .. name .. "_burning", {
 		tiles = {
 			{
 				name = tnt_burning,
@@ -689,9 +689,9 @@ function tnt.register_tnt(def)
 		-- unaffected by explosions
 		on_blast = function() end,
 		on_construct = function(pos)
-			core.sound_play("tnt_ignite", {pos = pos}, true)
-			core.get_node_timer(pos):start(4)
-			core.check_for_falling(pos)
+			minetest.sound_play("tnt_ignite", {pos = pos}, true)
+			minetest.get_node_timer(pos):start(4)
+			minetest.check_for_falling(pos)
 		end,
 	})
 end
